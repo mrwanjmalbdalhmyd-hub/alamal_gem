@@ -1516,16 +1516,16 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
       const rList = gameMode === 'hotspot' ? hotRobbers : onRobbers;
       const cList = gameMode === 'hotspot' ? hotCops : onCops;
       rList.forEach((name, idx) => {
-        if (!name.includes('(أنت)')) createAnimatedFighter(-40 + idx * 25, myTeam === 'robbers' ? 75 : -75, 'robbers');
+        if (!name.includes('(أنت)')) createAnimatedFighter(-40 + idx * 25, myTeam === 'robbers' ? 75 : -75, 'robbers', name);
       });
       cList.forEach((name, idx) => {
-        if (!name.includes('(أنت)')) createAnimatedFighter(-40 + idx * 25, myTeam === 'cops' ? 75 : -75, 'cops');
+        if (!name.includes('(أنت)')) createAnimatedFighter(-40 + idx * 25, myTeam === 'cops' ? 75 : -75, 'cops', name);
       });
     }
     updateHUD();
   }
 
-  function createAnimatedFighter(x, z, team) {
+  function createAnimatedFighter(x, z, team, remoteName) {
     const group = new THREE.Group();
     const isRobber = team === 'robbers';
     // REALISTIC HUMAN - ابعاد بشر حقيقية 1.8 متر، مش كرتون
@@ -1592,7 +1592,7 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
     group.add(torso, head);
     group.position.set(x, 0, z);
     scene.add(group);
-    fighters.push({ mesh: group, leftLeg, rightLeg, team, hp: 80, alive: true, animPhase: Math.random() * 10, shootCooldown: 1 + Math.random() * 2 });
+    fighters.push({ mesh: group, leftLeg, rightLeg, team, hp: 80, alive: true, animPhase: Math.random() * 10, shootCooldown: 1 + Math.random() * 2, remoteName: remoteName || null });
   }
 
   const crateGeometry = new THREE.BoxGeometry(1.7,1.7,1.7);
@@ -2085,8 +2085,33 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
       }
     });
 
+    // لو لاعب دخل بعد ما الجيم بدأ، اعمله شخصية دلوقتي - من غير ما يتحرك لوحده
+    if(gameMode === 'online' && started && typeof MARO_NET!=='undefined' && MARO_NET.remotePlayers){
+      Object.keys(MARO_NET.remotePlayers).forEach(rn=>{
+        if(!fighters.some(ff=>ff.remoteName===rn)){
+          const rp2 = MARO_NET.remotePlayers[rn];
+          createAnimatedFighter(rp2.x||0, rp2.z||0, rp2.team||'cops', rn);
+        }
+      });
+    }
     fighters.forEach(f => {
       if (!f.alive) return;
+      // ===== أونلاين: لاعب حقيقي - ممنوع يتحرك لوحده =====
+      if(gameMode === 'online' && f.remoteName){
+        const keys = (typeof MARO_NET!=='undefined' && MARO_NET.remotePlayers) ? Object.keys(MARO_NET.remotePlayers) : [];
+        let rp = MARO_NET.remotePlayers[f.remoteName] || null;
+        if(!rp && keys.length){ const k = keys.find(k=>k && f.remoteName && k.includes(f.remoteName)); if(k) rp = MARO_NET.remotePlayers[k]; }
+        if(rp){
+          f.mesh.position.x += (rp.x - f.mesh.position.x) * Math.min(1, dt*12);
+          f.mesh.position.z += (rp.z - f.mesh.position.z) * Math.min(1, dt*12);
+          if(typeof rp.yaw==='number') f.mesh.rotation.y = rp.yaw;
+          f.animPhase += dt * 10;
+          const moving = Math.hypot(rp.x - f.mesh.position.x, rp.z - f.mesh.position.z) > 0.2;
+          f.leftLeg.rotation.x = Math.sin(f.animPhase) * (moving?0.5:0.05);
+          f.rightLeg.rotation.x = -Math.sin(f.animPhase) * (moving?0.5:0.05);
+        }
+        return;
+      }
       f.animPhase += dt * 10;
       f.leftLeg.rotation.x = Math.sin(f.animPhase) * 0.5;
       f.rightLeg.rotation.x = -Math.sin(f.animPhase) * 0.5;
