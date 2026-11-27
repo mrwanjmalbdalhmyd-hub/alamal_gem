@@ -183,8 +183,16 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
 <meta name="apple-mobile-web-app-title" content="Maro">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8473679563755328" crossorigin="anonymous"></script>
 </head>
 <body>
+<!-- ===== إعلان مارو - بانر علوي ===== -->
+<div id="maro-ad-banner" style="position:fixed;top:0;left:0;right:0;z-index:90;background:#0f172a;border-bottom:2px solid #facc15;text-align:center;padding:4px 6px;font-size:11px;color:#cbd5e1;display:none">
+  <div style="font-size:10px;color:#94a3b8">إعلان</div>
+  <div id="maro-ad-slot"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8473679563755328" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>
+  <div id="maro-ad-demo" style="background:#1e293b;border:1px dashed #38bdf8;border-radius:8px;padding:6px;margin:2px">📢 جاري تحميل الإعلان...</div>
+</div>
+
 <canvas id="game"></canvas>
 <div id="rotateNotice" aria-live="polite"><div class="rotate-card"><div style="font-size:42px">📱 ↻</div><h2>اقلب الهاتف بالعرض</h2><p>MARO 3D مصممة للعب بالوضع الأفقي</p></div></div>
 <div id="damageFlash"></div>
@@ -2389,6 +2397,21 @@ function installMaro(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPro
   if(btn) btn.onclick=function(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(function(){ deferredPrompt=null; if(bar) bar.style.display='none'; }); } else { alert('من قايمة المتصفح دوس: إضافة إلى الشاشة الرئيسية / Add to Home Screen'); } };
   if(later) later.onclick=function(){ if(bar) bar.style.display='none'; };
   window.addEventListener('appinstalled', function(){ if(bar) bar.style.display='none'; });
+})();
+</script>
+
+<script>
+(function(){
+  // أظهر بانر الإعلان لما اللعبة تشتغل
+  function showAd(){ var b=document.getElementById('maro-ad-banner'); if(b) b.style.display='block'; }
+  // لو فيه كود AdSense حقيقي، شيل الديمو
+  setTimeout(function(){
+    var slot=document.getElementById('maro-ad-slot');
+    var demo=document.getElementById('maro-ad-demo');
+    if(slot && slot.innerHTML.trim().length>10 && demo) demo.style.display='none';
+  }, 3000);
+  document.addEventListener('click', showAd, {once:true});
+  setTimeout(showAd, 5000);
 })();
 </script>
 </body>
