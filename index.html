@@ -2,7 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مارو">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <title>لعبة مارو - نسخة واقعية Realistic</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
@@ -167,6 +175,14 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
     }catch(e){ console.log('Firebase error', e); }
   </script>
 
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Maro">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -2344,6 +2360,35 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
       renderer.setSize(innerWidth, innerHeight);
     }
   });
+})();
+</script>
+<button id="installBtn" onclick="installMaro()" style="display:none;position:fixed;top:10px;left:10px;z-index:99999;background:#facc15;color:#000;font-weight:900;padding:10px 16px;border:none;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.4);cursor:pointer;">📲 ثبّت لعبة مارو</button>
+
+<script>
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; const b=document.getElementById('installBtn'); if(b) b.style.display='block'; });
+function installMaro(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; }); } else { alert('من قائمة كروم: اضغط ⋮ ثم (تثبيت التطبيق / Add to Home screen)'); } }
+</script>
+
+<!-- ===== MARO PWA - تثبيت كتطبيق ===== -->
+<div id="installBar" style="display:none;position:fixed;bottom:12px;left:12px;right:12px;z-index:9999;background:linear-gradient(90deg,#0f172a,#1e3a8a);border:2px solid #facc15;border-radius:16px;padding:12px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)">
+  <div style="font-weight:900;font-size:16px;margin-bottom:6px">📲 ثبّت لعبة مارو كتطبيق</div>
+  <div style="font-size:13px;opacity:.9;margin-bottom:8px">هتبقى أيقونة على شاشتك وتفتح من غير متصفح</div>
+  <button id="installBtn" style="background:linear-gradient(90deg,#facc15,#f97316);color:#111;border:none;padding:10px 22px;border-radius:12px;font-weight:900;font-size:16px;width:100%">تثبيت دلوقتي</button>
+  <button id="installLater" style="background:transparent;color:#fff;border:none;padding:8px;font-size:13px;margin-top:4px">مش دلوقتي</button>
+</div>
+<script>
+(function(){
+  if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+  let deferredPrompt=null;
+  const bar=document.getElementById('installBar');
+  const btn=document.getElementById('installBtn');
+  const later=document.getElementById('installLater');
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferredPrompt=e; if(bar) bar.style.display='block'; });
+  if(btn) btn.onclick=function(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(function(){ deferredPrompt=null; if(bar) bar.style.display='none'; }); } else { alert('من قايمة المتصفح دوس: إضافة إلى الشاشة الرئيسية / Add to Home Screen'); } };
+  if(later) later.onclick=function(){ if(bar) bar.style.display='none'; };
+  window.addEventListener('appinstalled', function(){ if(bar) bar.style.display='none'; });
 })();
 </script>
 </body>
