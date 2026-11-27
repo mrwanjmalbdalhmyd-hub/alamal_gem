@@ -146,13 +146,13 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
   <script>
     // ===== حط الكونفيج بتاعك هنا بعد ما تعمل مشروع Firebase =====
     const firebaseConfig = {
-      apiKey: "AIzaSyBSXqnQLZRZgwa4K5as1Nj_GXjgs8h1z1k",
-      authDomain: "academy-attendance-d5a88.firebaseapp.com",
-      databaseURL: "https://academy-attendance-d5a88-default-rtdb.firebaseio.com",
-      projectId: "academy-attendance-d5a88",
-      storageBucket: "academy-attendance-d5a88.firebasestorage.app",
-      messagingSenderId: "1049112680070",
-      appId: "1:1049112680070:web:d370b344e5044887ae2307"
+      apiKey: "AIzaSyBZdkZd1w8MhiXD5n9GxginQ8oyfrOyxQ",
+      authDomain: "maro-3d.firebaseapp.com",
+      databaseURL: "https://maro-3d-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "maro-3d",
+      storageBucket: "maro-3d.firebasestorage.app",
+      messagingSenderId: "769448042036",
+      appId: "1:769448042036:web:42a441282a516227903461"
     };
     let fbApp = null, fbDb = null, fbPlayerId = 'p_' + Math.floor(Math.random()*1000000);
     let fbRoomRef = null, fbPlayersRef = null;
@@ -782,6 +782,9 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
             // استنى ثانية عشان الكل يدخل
           }
         });
+        // اسمع اشارة البدء - Firebase
+        try{ fbRoomRef.child('state/started').off(); }catch(e){}
+        fbRoomRef.child('state/started').on('value', function(s){ if(s.val()===true && typeof started!=='undefined' && !started){ try{ $('onlineModal').style.display='none'; }catch(e){} startBattle(); } });
         // مزامنة مكانك كل 100ms
         if(fbSyncTimer) clearInterval(fbSyncTimer);
         fbSyncTimer = setInterval(fbSyncMyPosition, 100);
@@ -790,6 +793,56 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
       });
       return true;
     }catch(e){ console.log('fbJoin error', e); return false; }
+  }
+
+  function fbJoinCodeRoom(code){
+    if(!fbDb) return false;
+    try{
+      const size = (typeof maxTeamSize !== 'undefined' ? maxTeamSize : 5);
+      const clean = String(code||'').trim().toUpperCase().replace(/[^A-Z0-9\-]/g,'');
+      if(!clean) return false;
+      const roomName = 'code_' + clean;
+      fbRoomRef = fbDb.ref('rooms/' + roomName);
+      fbPlayersRef = fbRoomRef.child('players');
+      fbPlayersRef.child(fbPlayerId).remove().catch(()=>{});
+      fbPlayersRef.once('value').then(function(snap){
+        const vals = snap.val() || {};
+        let rC=0, cC=0;
+        Object.values(vals).forEach(function(p){ if(p && p.team==='robbers') rC++; if(p && p.team==='cops') cC++; });
+        if(rC >= size && cC >= size){ showToast('⚠️ الروم مليان - استنى الجيم الجاي'); return; }
+        if(rC <= cC){ myTeam='robbers'; } else { myTeam='cops'; }
+        const myData = { name: sanitizeName(playerName||'لاعب'), team: myTeam, x: Math.round(player.x||0), y: Math.round(player.y||0), z: Math.round(player.z||285), hp: 100, alive: true, yaw: 0, lastSeen: Date.now() };
+        fbPlayersRef.child(fbPlayerId).set(myData);
+        fbPlayersRef.child(fbPlayerId).onDisconnect().remove();
+        fbPlayersRef.on('value', function(s2){
+          const all = s2.val() || {};
+          MARO_NET.remotePlayers = {}; fbOtherPlayers = {}; onRobbers=[]; onCops=[];
+          Object.keys(all).forEach(function(id){
+            const p = all[id]; if(!p) return;
+            if(typeof p.x!=='number' || typeof p.z!=='number' || typeof p.hp!=='number') return;
+            if(Math.abs(p.x)>400 || Math.abs(p.z)>400 || p.hp<0 || p.hp>100) return;
+            p.name = sanitizeName(p.name||'لاعب');
+            if(id === fbPlayerId){ myTeam = p.team; if(p.team==='robbers') onRobbers.push(p.name+' (أنت)'); else onCops.push(p.name+' (أنت)'); }
+            else { fbOtherPlayers[id]=p; MARO_NET.remotePlayers[p.name||id] = { x:p.x, y:p.y||0, z:p.z, hp:p.hp, yaw:p.yaw||0, team:p.team, name:p.name, t:Date.now() }; if(p.team==='robbers') onRobbers.push(p.name); else onCops.push(p.name); }
+          });
+          if(typeof renderOnlineLobby==='function') renderOnlineLobby();
+        });
+        // اسمع اشارة البدء من الهوست - Firebase مش PeerJS
+        try{ fbRoomRef.child('state/started').off(); }catch(e){}
+        fbRoomRef.child('state/started').on('value', function(s){
+          if(s.val()===true && typeof started!=='undefined' && !started){
+            try{ $('onlineModal').style.display='none'; }catch(e){}
+            startBattle();
+          }
+        });
+        if(fbSyncTimer) clearInterval(fbSyncTimer);
+        fbSyncTimer = setInterval(fbSyncMyPosition, 100);
+        MARO_NET.connected = true; MARO_NET.isHost = false;
+        MARO_NET.roomCode = clean;
+        return true;
+      });
+      return true;
+    }catch(e){ console.log('fbJoinCode error',e); return false; }
   }
   function fbSyncMyPosition(){
     if(!fbPlayersRef || !started) return;
@@ -860,35 +913,26 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
     });
   }
   function netCreateRoom(){
-    if(typeof Peer==='undefined'){ showToast('⚠️ محتاج نت عشان تحمل مكتبة الاتصال'); return; }
+    if(!fbDb){ showToast('⚠️ Firebase مش شغال - اتأكد من النت'); return; }
     const code='MARO-'+Math.floor(1000+Math.random()*9000);
-    MARO_NET.roomCode=code; MARO_NET.isHost=true; MARO_NET.myId='maro-room-'+code;
+    MARO_NET.roomCode=code; MARO_NET.isHost=true;
     $('onlineRoomCode').value=code;
-    netStatus('⏳ بيفتح الروم '+code+' ...');
-    try{ if(MARO_NET.peer) MARO_NET.peer.destroy(); }catch(e){}
-    const peer=new Peer(MARO_NET.myId, { debug:0 });
-    MARO_NET.peer=peer;
-    peer.on('open', ()=>{ MARO_NET.connected=true; netStatus('✅ الروم اتفتح: '+code+' — ابعت الكود لصحابك (5 ضد 5)', '#4ade80'); showToast('✅ روم '+code+' اتفتح'); });
-    peer.on('connection', conn=>{ MARO_NET.conns.push(conn); netSetupConn(conn); });
-    peer.on('error', err=>{ netStatus('❌ خطأ اتصال: '+(err && err.type || 'حاول تاني'), '#f87171'); });
+    netStatus('✅ الروم اتفتح: '+code+' — ابعت الكود لصاحبك', '#4ade80');
+    showToast('✅ روم '+code+' اتفتح - ابعته لصاحبك');
+    // الهوست كمان بيدخل Firebase بنفس الكود
+    if(fbJoinCodeRoom(code)){ MARO_NET.isHost=true; }
+    // صفر اشارة البدء للروم الجديد
+    try{ fbRoomRef.child('state/started').set(false); }catch(e){}
   }
   function netJoinRoom(){
-    if(typeof Peer==='undefined'){ showToast('⚠️ محتاج نت عشان تحمل مكتبة الاتصال'); return; }
+    if(!fbDb){ showToast('⚠️ Firebase مش شغال - اتأكد من النت'); return; }
     const code=$('onlineRoomCode').value.trim().toUpperCase();
     if(!code){ showToast('⚠️ اكتب رمز الغرفة أولاً'); return; }
     MARO_NET.roomCode=code; MARO_NET.isHost=false;
     netStatus('⏳ بيتصل بروم '+code+' ...');
-    try{ if(MARO_NET.peer) MARO_NET.peer.destroy(); }catch(e){}
-    const peer=new Peer('maro-p-'+Math.floor(Math.random()*1000000), { debug:0 });
-    MARO_NET.peer=peer;
-    peer.on('open', ()=>{
-      const conn=peer.connect('maro-room-'+code, { reliable:true });
-      MARO_NET.conns=[conn]; netSetupConn(conn);
-      MARO_NET.connected=true; netStatus('✅ اتصلت بروم '+code+' — اختار فريقك', '#4ade80');
-    });
-    peer.on('error', err=>{ netStatus('❌ مش لاقي الروم — اتأكد من الكود والنت', '#f87171'); showToast('❌ مش لاقي الروم '+code); });
+    if(fbJoinCodeRoom(code)){ netStatus('✅ اتصلت بروم '+code+' — اختار فريقك', '#4ade80'); }
+    else { netStatus('❌ مش لاقي الروم — اتأكد من الكود والنت', '#f87171'); }
   }
-
   // ===== لعب عالمي — أي حد في العالم — لوبي ثابت 5 ضد 5 =====
   const GLOBAL_LOBBY_ID = 'maro-global-5v5-v1';
   let globalTrying = false;
@@ -1015,7 +1059,7 @@ button.btn-red{background:#ef4444;color:#fff;padding:5px 9px;font-size:11px;widt
     if(MARO_NET.connected && !MARO_NET.isHost) netSendToHost({type:'join', name:playerName, team:'cops'}); if(MARO_NET.isHost) netBroadcast(netLobbyPayload());
   };
   
-  $('btnStartOnlineGame').onclick = () => {
+  $('btnStartOnlineGame').onclick = () => { if(fbRoomRef){ try{ fbRoomRef.child('state/started').set(true); }catch(e){} try{ $('onlineModal').style.display='none'; }catch(e){} if(typeof started!=='undefined' && !started) startBattle(); return; }
     if(MARO_NET.connected){ if(MARO_NET.isHost){ netBroadcast({type:'start'}); $('onlineModal').style.display='none'; startBattle(); } else { showToast('⏳ استنى الهوست يبدأ الجيم'); } return; }
     showToast('⚠️ أنشئ روم أو ادخل بكود الأول'); return;
   };
